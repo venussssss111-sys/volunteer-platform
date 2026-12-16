@@ -1,0 +1,463 @@
+-- 校园志愿者服务平台 数据库脚本 (MySQL 8.0, utf8mb4)
+CREATE DATABASE IF NOT EXISTS volunteer_platform DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE volunteer_platform;
+
+-- 1 用户
+CREATE TABLE IF NOT EXISTS sys_user (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  username VARCHAR(50) NOT NULL UNIQUE COMMENT '用户名',
+  password VARCHAR(100) NOT NULL COMMENT 'BCrypt 密文',
+  nickname VARCHAR(50) DEFAULT NULL,
+  avatar VARCHAR(255) DEFAULT NULL,
+  phone VARCHAR(20) DEFAULT NULL,
+  email VARCHAR(100) DEFAULT NULL,
+  gender TINYINT DEFAULT 0 COMMENT '0未知 1男 2女',
+  role VARCHAR(20) NOT NULL COMMENT 'VOLUNTEER/ORGANIZER/ADMIN',
+  status TINYINT DEFAULT 1 COMMENT '0禁用 1正常',
+  last_login_time DATETIME DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted TINYINT DEFAULT 0
+) COMMENT '用户主表';
+
+-- 2 志愿者档案与实名认证
+CREATE TABLE IF NOT EXISTS volunteer_profile (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL UNIQUE,
+  real_name VARCHAR(50) DEFAULT NULL,
+  student_no VARCHAR(30) DEFAULT NULL UNIQUE,
+  college VARCHAR(100) DEFAULT NULL,
+  major VARCHAR(100) DEFAULT NULL,
+  class_name VARCHAR(50) DEFAULT NULL,
+  grade VARCHAR(20) DEFAULT NULL,
+  id_card VARCHAR(30) DEFAULT NULL COMMENT '脱敏存储',
+  id_card_image VARCHAR(255) DEFAULT NULL,
+  student_card_image VARCHAR(255) DEFAULT NULL,
+  cert_status TINYINT DEFAULT 0 COMMENT '0未提交 1待审 2通过 3驳回',
+  reject_reason VARCHAR(255) DEFAULT NULL,
+  audit_by BIGINT DEFAULT NULL,
+  audit_time DATETIME DEFAULT NULL,
+  total_hours DECIMAL(10,2) DEFAULT 0.00,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) COMMENT '志愿者档案';
+
+-- 3 志愿组织方资质
+CREATE TABLE IF NOT EXISTS organizer_profile (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL UNIQUE,
+  org_name VARCHAR(100) NOT NULL,
+  org_type VARCHAR(30) DEFAULT NULL COMMENT '学院/社团/公益组织',
+  credit_code VARCHAR(50) DEFAULT NULL,
+  license_image VARCHAR(255) DEFAULT NULL,
+  contact_name VARCHAR(50) DEFAULT NULL,
+  contact_phone VARCHAR(20) DEFAULT NULL,
+  org_intro VARCHAR(500) DEFAULT NULL,
+  cert_status TINYINT DEFAULT 0 COMMENT '0未提交 1待审 2通过 3驳回',
+  reject_reason VARCHAR(255) DEFAULT NULL,
+  audit_by BIGINT DEFAULT NULL,
+  audit_time DATETIME DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) COMMENT '志愿组织方';
+
+-- 4 文件
+CREATE TABLE IF NOT EXISTS sys_file (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT DEFAULT NULL,
+  original_name VARCHAR(255) DEFAULT NULL,
+  url VARCHAR(500) NOT NULL,
+  size BIGINT DEFAULT 0,
+  mime_type VARCHAR(100) DEFAULT NULL,
+  biz_type VARCHAR(50) DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP
+) COMMENT '文件记录';
+
+-- 5 活动分类
+CREATE TABLE IF NOT EXISTS activity_category (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(50) NOT NULL,
+  icon VARCHAR(255) DEFAULT NULL,
+  sort INT DEFAULT 0,
+  status TINYINT DEFAULT 1,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) COMMENT '活动分类';
+
+-- 6 志愿活动
+CREATE TABLE IF NOT EXISTS activity (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(100) NOT NULL,
+  cover VARCHAR(255) DEFAULT NULL,
+  category_id BIGINT DEFAULT NULL,
+  organizer_id BIGINT NOT NULL,
+  description LONGTEXT,
+  start_time DATETIME NOT NULL,
+  end_time DATETIME NOT NULL,
+  signup_start_time DATETIME DEFAULT NULL,
+  signup_end_time DATETIME DEFAULT NULL,
+  location_name VARCHAR(100) DEFAULT NULL,
+  address VARCHAR(255) DEFAULT NULL,
+  longitude DECIMAL(10,6) DEFAULT NULL,
+  latitude DECIMAL(10,6) DEFAULT NULL,
+  geofence_radius INT DEFAULT 200 COMMENT '米',
+  max_persons INT DEFAULT 0,
+  current_persons INT DEFAULT 0,
+  status TINYINT DEFAULT 0 COMMENT '0草稿 1待审 2驳回 3已发布 4进行中 5已结束 6已取消 7已归档',
+  reject_reason VARCHAR(255) DEFAULT NULL,
+  audit_by BIGINT DEFAULT NULL,
+  audit_time DATETIME DEFAULT NULL,
+  publish_time DATETIME DEFAULT NULL,
+  view_count INT DEFAULT 0,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted TINYINT DEFAULT 0,
+  KEY idx_activity_status (status, category_id, start_time)
+) COMMENT '志愿活动';
+
+-- 7 活动岗位
+CREATE TABLE IF NOT EXISTS activity_position (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  activity_id BIGINT NOT NULL,
+  name VARCHAR(50) NOT NULL,
+  description VARCHAR(255) DEFAULT NULL,
+  recruit_num INT DEFAULT 0,
+  signed_num INT DEFAULT 0,
+  hour_coefficient DECIMAL(4,2) DEFAULT 1.00,
+  sort INT DEFAULT 0,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_pos_activity (activity_id)
+) COMMENT '活动岗位';
+
+-- 8 报名
+CREATE TABLE IF NOT EXISTS activity_signup (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  activity_id BIGINT NOT NULL,
+  position_id BIGINT DEFAULT NULL,
+  user_id BIGINT NOT NULL,
+  remark VARCHAR(255) DEFAULT NULL,
+  status TINYINT DEFAULT 0 COMMENT '0待审 1通过 2拒绝 3取消',
+  reject_reason VARCHAR(255) DEFAULT NULL,
+  audit_by BIGINT DEFAULT NULL,
+  audit_time DATETIME DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_signup (activity_id, user_id),
+  KEY idx_signup_status (activity_id, status),
+  KEY idx_signup_user (user_id, status)
+) COMMENT '报名申请';
+
+-- 9 打卡记录
+CREATE TABLE IF NOT EXISTS attendance_record (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  activity_id BIGINT NOT NULL,
+  signup_id BIGINT NOT NULL UNIQUE,
+  user_id BIGINT NOT NULL,
+  sign_in_time DATETIME DEFAULT NULL,
+  sign_in_lat DECIMAL(10,6) DEFAULT NULL,
+  sign_in_lng DECIMAL(10,6) DEFAULT NULL,
+  sign_in_distance INT DEFAULT NULL,
+  sign_out_time DATETIME DEFAULT NULL,
+  sign_out_lat DECIMAL(10,6) DEFAULT NULL,
+  sign_out_lng DECIMAL(10,6) DEFAULT NULL,
+  sign_out_distance INT DEFAULT NULL,
+  work_minutes INT DEFAULT NULL,
+  status TINYINT DEFAULT 0 COMMENT '0未签到 1已签到 2已完成 3缺卡 4异常待审',
+  remark VARCHAR(255) DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_att_user (user_id, activity_id)
+) COMMENT '打卡记录';
+
+-- 10 申诉
+CREATE TABLE IF NOT EXISTS attendance_appeal (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  signup_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  appeal_type TINYINT DEFAULT 1 COMMENT '1缺签到 2缺签退 3时长争议',
+  reason VARCHAR(500) NOT NULL,
+  images VARCHAR(1000) DEFAULT NULL,
+  status TINYINT DEFAULT 0 COMMENT '0待审 1通过 2驳回',
+  audit_by BIGINT DEFAULT NULL,
+  audit_time DATETIME DEFAULT NULL,
+  audit_remark VARCHAR(255) DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_appeal_status (status)
+) COMMENT '打卡申诉';
+
+-- 11 服务时长
+CREATE TABLE IF NOT EXISTS service_hour_record (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  activity_id BIGINT NOT NULL,
+  signup_id BIGINT NOT NULL UNIQUE,
+  position_id BIGINT DEFAULT NULL,
+  attendance_id BIGINT DEFAULT NULL,
+  duration_minutes INT DEFAULT NULL,
+  coefficient DECIMAL(4,2) DEFAULT 1.00,
+  hours DECIMAL(6,2) DEFAULT 0.00,
+  status TINYINT DEFAULT 0 COMMENT '0待确认 1已确认 2已调整 3已作废',
+  confirm_type TINYINT DEFAULT NULL COMMENT '1自动 2人工',
+  period VARCHAR(7) DEFAULT NULL COMMENT 'YYYY-MM',
+  remark VARCHAR(255) DEFAULT NULL,
+  audit_by BIGINT DEFAULT NULL,
+  audit_time DATETIME DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_hour_user (user_id, period)
+) COMMENT '服务时长';
+
+-- 12 评价
+CREATE TABLE IF NOT EXISTS activity_review (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  activity_id BIGINT NOT NULL,
+  signup_id BIGINT DEFAULT NULL,
+  from_user_id BIGINT NOT NULL,
+  target_type TINYINT NOT NULL COMMENT '1活动 2组织方 3志愿者',
+  target_user_id BIGINT DEFAULT NULL,
+  score TINYINT NOT NULL DEFAULT 5,
+  content VARCHAR(1000) DEFAULT NULL,
+  images VARCHAR(1000) DEFAULT NULL,
+  anonymous TINYINT DEFAULT 0,
+  reply_content VARCHAR(1000) DEFAULT NULL,
+  reply_time DATETIME DEFAULT NULL,
+  status TINYINT DEFAULT 0 COMMENT '0显示 1隐藏',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_review_activity (activity_id)
+) COMMENT '评价';
+
+-- 13 成果公示
+CREATE TABLE IF NOT EXISTS activity_achievement (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  activity_id BIGINT NOT NULL,
+  title VARCHAR(100) NOT NULL,
+  content LONGTEXT,
+  images VARCHAR(1000) DEFAULT NULL,
+  attachment_url VARCHAR(500) DEFAULT NULL,
+  summary VARCHAR(500) DEFAULT NULL,
+  status TINYINT DEFAULT 0 COMMENT '0草稿 1待审 2通过 3驳回',
+  audit_by BIGINT DEFAULT NULL,
+  audit_time DATETIME DEFAULT NULL,
+  publish_time DATETIME DEFAULT NULL,
+  view_count INT DEFAULT 0,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_ach_activity (activity_id)
+) COMMENT '成果公示';
+
+-- 14 履历归档
+CREATE TABLE IF NOT EXISTS resume_archive (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  activity_id BIGINT NOT NULL,
+  title VARCHAR(100) NOT NULL,
+  role_name VARCHAR(50) DEFAULT NULL,
+  position_name VARCHAR(50) DEFAULT NULL,
+  start_time DATETIME DEFAULT NULL,
+  end_time DATETIME DEFAULT NULL,
+  service_hours DECIMAL(6,2) DEFAULT 0.00,
+  certificate_no VARCHAR(50) DEFAULT NULL,
+  snapshot_json JSON DEFAULT NULL,
+  status TINYINT DEFAULT 0 COMMENT '0正常 1作废',
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_resume_user (user_id)
+) COMMENT '履历归档';
+
+-- 15 积分账户
+CREATE TABLE IF NOT EXISTS points_account (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL UNIQUE,
+  balance INT DEFAULT 0,
+  total_earned INT DEFAULT 0,
+  total_spent INT DEFAULT 0,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) COMMENT '积分账户';
+
+-- 16 积分流水
+CREATE TABLE IF NOT EXISTS points_log (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  change_amount INT NOT NULL,
+  balance_after INT DEFAULT 0,
+  type TINYINT NOT NULL COMMENT '1时长 2评价 3发帖 4兑换 5调整 6撤销',
+  ref_type VARCHAR(30) DEFAULT NULL,
+  ref_id BIGINT DEFAULT NULL,
+  remark VARCHAR(255) DEFAULT NULL,
+  create_by BIGINT DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_plog_user (user_id, create_time)
+) COMMENT '积分流水';
+
+-- 17 积分规则
+CREATE TABLE IF NOT EXISTS points_rule (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  rule_key VARCHAR(50) NOT NULL UNIQUE,
+  rule_name VARCHAR(100) NOT NULL,
+  points DECIMAL(10,2) DEFAULT 0,
+  enabled TINYINT DEFAULT 1,
+  remark VARCHAR(255) DEFAULT NULL,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) COMMENT '积分规则';
+
+-- 18 积分商品
+CREATE TABLE IF NOT EXISTS mall_product (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(100) NOT NULL,
+  cover VARCHAR(255) DEFAULT NULL,
+  images VARCHAR(1000) DEFAULT NULL,
+  description TEXT,
+  points_price INT NOT NULL DEFAULT 0,
+  stock INT DEFAULT 0,
+  exchange_limit INT DEFAULT 0 COMMENT '每人限兑, 0不限',
+  status TINYINT DEFAULT 0 COMMENT '0下架 1上架',
+  sort INT DEFAULT 0,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) COMMENT '积分商品';
+
+-- 19 兑换订单
+CREATE TABLE IF NOT EXISTS mall_order (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  order_no VARCHAR(40) NOT NULL UNIQUE,
+  user_id BIGINT NOT NULL,
+  product_id BIGINT NOT NULL,
+  product_name VARCHAR(100) DEFAULT NULL,
+  product_cover VARCHAR(255) DEFAULT NULL,
+  quantity INT DEFAULT 1,
+  points_cost INT DEFAULT 0,
+  receiver_name VARCHAR(50) DEFAULT NULL,
+  receiver_phone VARCHAR(20) DEFAULT NULL,
+  receiver_address VARCHAR(255) DEFAULT NULL,
+  status TINYINT DEFAULT 0 COMMENT '0待发货 1已发货 2已签收 3已完成 4已取消',
+  express_company VARCHAR(50) DEFAULT NULL,
+  express_no VARCHAR(50) DEFAULT NULL,
+  ship_time DATETIME DEFAULT NULL,
+  finish_time DATETIME DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_order_user (user_id, status)
+) COMMENT '兑换订单';
+
+-- 20 论坛分类
+CREATE TABLE IF NOT EXISTS forum_category (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(50) NOT NULL,
+  sort INT DEFAULT 0,
+  status TINYINT DEFAULT 1,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP
+) COMMENT '论坛分类';
+
+-- 21 帖子
+CREATE TABLE IF NOT EXISTS forum_post (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  category_id BIGINT DEFAULT NULL,
+  title VARCHAR(100) NOT NULL,
+  content LONGTEXT,
+  images VARCHAR(1000) DEFAULT NULL,
+  view_count INT DEFAULT 0,
+  like_count INT DEFAULT 0,
+  comment_count INT DEFAULT 0,
+  status TINYINT DEFAULT 0 COMMENT '0待审 1通过 2驳回',
+  reject_reason VARCHAR(255) DEFAULT NULL,
+  is_top TINYINT DEFAULT 0,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted TINYINT DEFAULT 0,
+  KEY idx_post_query (status, category_id, is_top)
+) COMMENT '论坛帖子';
+
+-- 22 评论
+CREATE TABLE IF NOT EXISTS forum_comment (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  post_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  parent_id BIGINT DEFAULT 0,
+  content VARCHAR(1000) NOT NULL,
+  status TINYINT DEFAULT 0,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_comment_post (post_id)
+) COMMENT '帖子评论';
+
+-- 23 点赞
+CREATE TABLE IF NOT EXISTS forum_like (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  post_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_like (post_id, user_id)
+) COMMENT '帖子点赞';
+
+-- 24 收藏
+CREATE TABLE IF NOT EXISTS favorite (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  target_type TINYINT NOT NULL COMMENT '1活动 2帖子',
+  target_id BIGINT NOT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_fav (user_id, target_type, target_id)
+) COMMENT '收藏';
+
+-- 25 信息动态
+CREATE TABLE IF NOT EXISTS news (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(150) NOT NULL,
+  cover VARCHAR(255) DEFAULT NULL,
+  summary VARCHAR(500) DEFAULT NULL,
+  content LONGTEXT,
+  author_id BIGINT DEFAULT NULL,
+  view_count INT DEFAULT 0,
+  status TINYINT DEFAULT 0 COMMENT '0草稿 1发布',
+  is_top TINYINT DEFAULT 0,
+  publish_time DATETIME DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) COMMENT '信息动态';
+
+-- 26 公告
+CREATE TABLE IF NOT EXISTS notice (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(150) NOT NULL,
+  content LONGTEXT,
+  status TINYINT DEFAULT 0,
+  is_top TINYINT DEFAULT 0,
+  publish_time DATETIME DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) COMMENT '系统公告';
+
+-- 27 轮播图
+CREATE TABLE IF NOT EXISTS banner (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(100) DEFAULT NULL,
+  image VARCHAR(255) NOT NULL,
+  link_type TINYINT DEFAULT 0 COMMENT '0无 1活动 2新闻 3外链',
+  link_value VARCHAR(255) DEFAULT NULL,
+  sort INT DEFAULT 0,
+  status TINYINT DEFAULT 1,
+  start_time DATETIME DEFAULT NULL,
+  end_time DATETIME DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP
+) COMMENT '轮播图';
+
+-- 28 站内消息
+CREATE TABLE IF NOT EXISTS message (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  type TINYINT DEFAULT 1 COMMENT '1系统 2审核 3活动 4积分 5订单',
+  title VARCHAR(150) DEFAULT NULL,
+  content VARCHAR(1000) DEFAULT NULL,
+  is_read TINYINT DEFAULT 0,
+  ref_type VARCHAR(30) DEFAULT NULL,
+  ref_id BIGINT DEFAULT NULL,
+  create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_msg_user (user_id, is_read)
+) COMMENT '站内消息';
+
+-- 初始化数据
+INSERT IGNORE INTO points_rule (rule_key, rule_name, points, remark) VALUES
+('HOUR_PER_POINT', '每小时服务时长积分', 10, '确认时长后按小时发放'),
+('REVIEW', '完成活动评价', 2, '每个报名限一次'),
+('POST', '发帖审核通过', 1, '每日上限5次');
+
+INSERT IGNORE INTO activity_category (name, sort) VALUES ('校内服务', 1), ('社区服务', 2), ('支教助学', 3), ('赛事展会', 4), ('环保公益', 5);

@@ -1,0 +1,1 @@
+import{_ as o,c as t,a,r as c,o as n}from"./index-B4MyC3fp.js";const r={};function l(s,_){const e=c("el-alert");return n(),t("div",null,[a(e,{title:"骨架阶段：首页占位，待接入 /api/home 聚合接口",type:"info",closable:!1})])}const m=o(r,[["render",l]]);export{m as default};
